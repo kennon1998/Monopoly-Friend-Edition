@@ -29,6 +29,7 @@ namespace Monopoly.Game
             ("Build unevenly", h => h.EvenBuildingOff, (h, v) => h.EvenBuildingOff = v),
             ("Luxury Tax $75", h => h.LuxuryTax75, (h, v) => h.LuxuryTax75 = v),
             ("Auctions start at $1", h => h.AuctionStartAny, (h, v) => h.AuctionStartAny = v),
+            ("25 second roll timer", h => h.RollTimer, (h, v) => h.RollTimer = v),
         };
 
         void DrawHouseRuleToggles()
@@ -112,6 +113,7 @@ namespace Monopoly.Game
             else if (introActive && (Time.time - introStart > 9f || enter)) EndIntro();
             if (showTrade && kb != null && kb.escapeKey.wasPressedThisFrame) showTrade = false;
             UpdateAuctionTimer();
+            UpdateClocks();
             UpdateCash();
         }
 
@@ -393,6 +395,54 @@ namespace Monopoly.Game
             var result = engine.CloseAuction();
             if (result.Ok) Publish(result.Events);
             else Toast(result.Error);
+        }
+
+        // ---- trade and roll clocks ----
+
+        const float TradeSeconds = 60f, RollSeconds = 25f;
+        /// <summary>Seconds each pending offer has left before it is declined, by trade id.</summary>
+        readonly Dictionary<int, float> tradeLeft = new Dictionary<int, float>();
+        /// <summary>The offer drawn in the middle of the screen this frame; 0 for none.</summary>
+        int centerTrade;
+        float rollLeft = RollSeconds;
+
+        /// <summary>The roll timer's seconds left while it is counting, for the roll dialog and the waiting strip.</summary>
+        string RollClock => S.HouseRules.RollTimer && rollLeft < RollSeconds ? Mathf.CeilToInt(Mathf.Max(0f, rollLeft)) + "s" : null;
+
+        /// <summary>
+        /// An offer nobody answers within a minute is declined, and with the roll timer house rule the dice roll
+        /// themselves after 25 seconds. Every screen counts down for display; hot seat or the online host acts when a
+        /// clock runs out. Both wait while animations play (and with the game, when it is paused for everyone).
+        /// </summary>
+        void UpdateClocks()
+        {
+            bool authority = net == null || net.IsHost;
+            foreach (int gone in tradeLeft.Keys.Where(id => S.Trades.All(t => t.Id != id)).ToList()) tradeLeft.Remove(gone);
+            if (view.Busy)
+            {
+                rollLeft = RollSeconds;
+                return;
+            }
+            foreach (var t in S.Trades.ToList())
+            {
+                float left = (tradeLeft.TryGetValue(t.Id, out float had) ? had : TradeSeconds) - Time.deltaTime;
+                tradeLeft[t.Id] = left;
+                if (left <= 0f && authority && HostApply(t.To, GameAction.OnTrade(ActionType.RejectTrade, t.Id)) == null)
+                {
+                    Toast($"{S.Player(t.To).Name} took too long: trade declined");
+                    return;
+                }
+            }
+
+            bool awaitingRoll = S.HouseRules.RollTimer && !introActive && S.Auction == null && S.Debts.Count == 0
+                && S.MortgageTransfers.Count == 0 && (S.Phase == TurnPhase.PreRoll || (S.Phase == TurnPhase.PostRoll && S.CanRollAgain));
+            if (!awaitingRoll) rollLeft = RollSeconds;
+            // An open offer holds the roll clock, so answering a trade never costs the roller their turn.
+            else if (S.Trades.Count == 0 && (rollLeft -= Time.deltaTime) <= 0f && authority)
+            {
+                rollLeft = RollSeconds;
+                HostApply(S.CurrentPlayer, GameAction.Of(ActionType.Roll));
+            }
         }
 
         // ---- results ----

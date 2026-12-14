@@ -325,7 +325,7 @@ namespace Monopoly.Game
                         else if (S.Phase == TurnPhase.GameOver) DrawResults();
                         else if (introActive) DrawIntro();
                         else if (showTrade) DrawTradeWindow();
-                        else DrawDecision();
+                        else if (centerTrade == 0) DrawDecision();
                     }
                 }
                 GUI.enabled = true;
@@ -721,6 +721,8 @@ namespace Monopoly.Game
                 DrawDie(new Rect(r.center.x + 4f, r.y + 78f, 64f, 64f), Mathf.Max(1, S.LastDice[1]), 12f);
                 string text = S.CanRollAgain ? "Doubles! Roll again" : p.InJail ? $"In Jail (failed rolls {p.JailTurns}/{data.Rules.MaxJailTurns})" : "Time to Play!";
                 ShadowLabel(new Rect(r.x, r.y + 152f, r.width, 34f), text, Style(dialogTitle, 26));
+                if (RollClock != null)
+                    GUI.Label(new Rect(r.xMax - 150f, r.y, 136f, 54f), "Auto-roll " + RollClock, Style(bold, 15, TextAnchor.MiddleRight, color: rollLeft < 6f ? Gold : Color.white));
                 if (p.InJail && !S.CanRollAgain)
                 {
                     var row = new Rect(r.x + 30f, r.y + 196f, r.width - 60f, 40f);
@@ -1077,16 +1079,30 @@ namespace Monopoly.Game
 
         void DrawTrades()
         {
+            centerTrade = 0;
             if (S.Trades.Count == 0) return;
+            // The oldest offer waiting on this screen's player fills the middle of the screen, in place of the
+            // turn dialog, so it can't be missed; it steps aside for auctions, other windows and card pop-ups.
+            bool roomInMiddle = S.Auction == null && !showProperties && !showTrade && !introActive && confirmBankrupt < 0
+                && netProblem == null && S.Phase != TurnPhase.GameOver && view.ShownCard == null && view.ShownNotice == null;
+            if (roomInMiddle) centerTrade = S.Trades.FirstOrDefault(x => Mine(x.To))?.Id ?? 0;
             float y = showLog ? 244f : 12f;
             GUI.enabled = !view.Busy;
+            var unscaled = GUI.matrix;
             foreach (var t in S.Trades.ToList())
             {
                 var from = S.Player(t.From);
                 var to = S.Player(t.To);
                 float giveH = OfferSideHeight(t.GiveCash, t.GiveDeeds, t.GiveJailCards.Count);
                 float getH = OfferSideHeight(t.GetCash, t.GetDeeds, t.GetJailCards.Count);
+                bool middle = t.Id == centerTrade;
                 var r = new Rect(W - 342f, y, 330f, 44f + giveH + getH + 52f);
+                if (middle)
+                {
+                    r.center = new Vector2(W / 2f, (H - 190f) / 2f + 24f);
+                    wantDim = true;
+                    ScaleAround(1.6f, r.center);
+                }
                 GlassRim(r, 8f, 2f);
                 Gradient(r, PanelBody, Color.Lerp(PanelBody, Color.black, 0.35f), 8f);
 
@@ -1119,7 +1135,15 @@ namespace Monopoly.Game
                     var a = acts[i];
                     if (SmallButton(new Rect(r.x + 10f + i * (bw + 6f), r.yMax - 44f, bw, 36f), a.color, a.text)) Do(a.act);
                 }
-                y = r.yMax + 8f;
+                // Seconds left before the offer is declined automatically, on a bar that drains along the bottom edge.
+                if (tradeLeft.TryGetValue(t.Id, out float left))
+                {
+                    Fill(new Rect(r.x + 10f, r.yMax - 5f, (r.width - 20f) * Mathf.Clamp01(left / TradeSeconds), 3f), left < 10f ? ActionRed : Gold, 1.5f);
+                    GUI.Label(new Rect(r.xMax - 84f, r.y + 40f, 76f, 22f), Mathf.CeilToInt(Mathf.Max(0f, left)) + "s",
+                        Style(bold, 14, TextAnchor.MiddleRight, color: left < 10f ? ActionRed : new Color(1f, 1f, 1f, 0.75f)));
+                }
+                GUI.matrix = unscaled;
+                if (!middle) y = r.yMax + 8f;
             }
             GUI.enabled = true;
         }

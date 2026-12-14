@@ -78,6 +78,7 @@
     "incomeTaxChoice": false,
     "luxuryTax75": false,
     "auctionStartAny": false,
+    "rollTimer": false,
     "rentMode": "Auto"
   },
   "shortGame": {

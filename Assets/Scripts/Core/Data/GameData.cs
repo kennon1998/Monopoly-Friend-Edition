@@ -88,6 +88,8 @@ namespace Monopoly.Core
         public bool EvenBuildingOff;
         public bool LuxuryTax75;
         public bool AuctionStartAny;
+        /// <summary>The dice roll themselves when a player takes too long (the host runs the clock).</summary>
+        public bool RollTimer;
 
         public HouseRules Clone() => (HouseRules)MemberwiseClone();
     }
@@ -250,6 +252,7 @@ namespace Monopoly.Core
                 EvenBuildingOff = Bool("houseRules.evenBuildingOff"),
                 LuxuryTax75 = Bool("houseRules.luxuryTax75"),
                 AuctionStartAny = Bool("houseRules.auctionStartAny"),
+                RollTimer = Bool("houseRules.rollTimer"),
             };
             return r;
         }

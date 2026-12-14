@@ -108,6 +108,7 @@ namespace Monopoly.Game
             string dots = new string('.', 1 + (int)(Time.realtimeSinceStartup * 2f) % 3);
             string text = Online(player) ? $"Waiting for {S.Player(player).Name}{dots}" : $"Waiting for {S.Player(player).Name} to reconnect{dots}";
             GUI.Label(new Rect(r.x + 60f, r.y, r.width - 70f, r.height), text, Style(label, 20, TextAnchor.MiddleLeft));
+            if (RollClock != null) GUI.Label(new Rect(r.xMax - 70f, r.y, 60f, r.height), RollClock, Style(bold, 18, TextAnchor.MiddleRight));
         }
 
         /// <summary>Online: a disconnect ends the game with a message and a way back to the menu.</summary>

@@ -2,6 +2,15 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-12-13: Trade offers time out; optional 25 second roll timer
+
+### Added
+- **Trade offers decline themselves after a minute.** Every pending offer shows the seconds left and a bar that drains; when it runs out the offer is rejected as if the receiver had clicked Reject. The clock waits while animations play and while the game is paused for everyone.
+- **House rule: 25 second roll timer** (off by default, in the setup screen and the online lobby with the other house rules). The roll dialog and the "Waiting for..." strip show the countdown, and at zero the dice roll for that player, including a roll for doubles in jail. The clock holds while a trade offer is open.
+
+### Changed
+- **An offer addressed to you now fills the middle of the screen** (1.6x the old card, board dimmed) in place of the turn dialog until you accept, counter or reject it. It moves back to the right-hand column during auctions, while the Properties or Trade window is open, and while a card or notice is showing. Offers between other players stay on the right.
+
 ## 2026-11-20: Code cleanup: dead fallbacks and duplicates removed
 
 No change to how the game looks or plays.
