@@ -88,7 +88,7 @@ namespace Monopoly.Game
             }
         }
 
-        static bool AnyOn(HouseRules rules) => HotSeatGame.RuleToggles.Any(t => t.get(rules));
+        static bool AnyOn(HouseRules rules) => HotSeatGame.RuleToggles.Any(t => t.get(rules)) || rules.TradeSeconds != HouseRules.DefaultTradeSeconds;
 
         /// <summary>Host: applies a rules change to the lobby and remembers it for next time.</summary>
         void SetLobbyRules(HouseRules rules)
@@ -359,10 +359,25 @@ namespace Monopoly.Game
             else
             {
                 var toggles = HotSeatGame.RuleToggles;
-                float w = (body.width - 10f) / 2f;
+                // Three columns, so the nine toggles leave the last row for the clocks.
+                float w = (body.width - 16f) / 3f;
+                var times = HotSeatGame.RuleTimes;
+                for (int i = 0; i < times.Length; i++)
+                {
+                    var cell = new Rect(body.x + i * (body.width / 2f), body.y + 104f, body.width / 2f - 10f, 30f);
+                    GUI.Label(new Rect(cell.x, cell.y, 150f, cell.height), times[i].label, Style(small, 16, TextAnchor.MiddleLeft));
+                    GUI.Label(new Rect(cell.x + 190f, cell.y, 60f, cell.height), times[i].get(rules) + "s", Style(center, 16, font: FontStyle.Bold));
+                    for (int dir = -1; dir <= 1; dir += 2)
+                        if (GUI.Button(new Rect(cell.x + (dir < 0 ? 154f : 252f), cell.y, 34f, cell.height), dir < 0 ? "-" : "+"))
+                        {
+                            var changed = rules.Clone();
+                            HotSeatGame.StepTime(changed, i, dir);
+                            SetLobbyRules(changed);
+                        }
+                }
                 for (int i = 0; i < toggles.Length; i++)
                 {
-                    var cell = new Rect(body.x + (i % 2) * (w + 10f), body.y + (i / 2) * 34f, w, 30f);
+                    var cell = new Rect(body.x + (i % 3) * (w + 8f), body.y + (i / 3) * 34f, w, 30f);
                     bool on = toggles[i].get(rules);
                     if (GUI.Toggle(cell, on, (on ? "ON    " : "OFF   ") + toggles[i].label, "button") != on)
                     {

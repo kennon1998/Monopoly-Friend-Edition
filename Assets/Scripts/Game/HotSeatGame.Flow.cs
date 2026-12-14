@@ -29,8 +29,22 @@ namespace Monopoly.Game
             ("Build unevenly", h => h.EvenBuildingOff, (h, v) => h.EvenBuildingOff = v),
             ("Luxury Tax $75", h => h.LuxuryTax75, (h, v) => h.LuxuryTax75 = v),
             ("Auctions start at $1", h => h.AuctionStartAny, (h, v) => h.AuctionStartAny = v),
-            ("25 second roll timer", h => h.RollTimer, (h, v) => h.RollTimer = v),
+            ("Turn timer (auto roll / buy)", h => h.RollTimer, (h, v) => h.RollTimer = v),
         };
+
+        /// <summary>The adjustable clocks, in seconds, with their limits; shown under the toggles here and in the lobby.</summary>
+        internal static readonly (string label, Func<HouseRules, int> get, Action<HouseRules, int> set, int min, int max, int step)[] RuleTimes =
+        {
+            ("Trade offer", h => h.TradeSeconds, (h, v) => h.TradeSeconds = v, 15, 180, 15),
+            ("Turn timer", h => h.RollSeconds, (h, v) => h.RollSeconds = v, 10, 120, 5),
+        };
+
+        /// <summary>A clock one step shorter or longer, kept inside its limits.</summary>
+        internal static void StepTime(HouseRules rules, int index, int direction)
+        {
+            var t = RuleTimes[index];
+            t.set(rules, Math.Max(t.min, Math.Min(t.max, t.get(rules) + direction * t.step)));
+        }
 
         void DrawHouseRuleToggles()
         {
@@ -47,6 +61,17 @@ namespace Monopoly.Game
                 }
                 GUILayout.EndHorizontal();
             }
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < RuleTimes.Length; i++)
+            {
+                int index = i;
+                GUILayout.Label(RuleTimes[i].label, small, GUILayout.Width(96f), GUILayout.Height(32f));
+                if (GUILayout.Button("-", button, GUILayout.Width(34f), GUILayout.Height(32f))) Do(() => StepTime(houseRules, index, -1));
+                GUILayout.Label(RuleTimes[i].get(houseRules) + "s", bold, GUILayout.Width(56f), GUILayout.Height(32f));
+                if (GUILayout.Button("+", button, GUILayout.Width(34f), GUILayout.Height(32f))) Do(() => StepTime(houseRules, index, 1));
+                GUILayout.Space(30f);
+            }
+            GUILayout.EndHorizontal();
         }
 
         // ---- start of game and per-frame updates ----
@@ -96,6 +121,8 @@ namespace Monopoly.Game
             popups.Clear();
             cardRects.Clear();
             auctionKey = null;
+            tradeLeft.Clear();
+            rollLeft = RollSeconds;
             view.MoneyMoved += OnMoneyMoved;
         }
 
@@ -399,20 +426,22 @@ namespace Monopoly.Game
 
         // ---- trade and roll clocks ----
 
-        const float TradeSeconds = 60f, RollSeconds = 25f;
+        float TradeSeconds => S.HouseRules.TradeSeconds;
+        float RollSeconds => S.HouseRules.RollSeconds;
         /// <summary>Seconds each pending offer has left before it is declined, by trade id.</summary>
         readonly Dictionary<int, float> tradeLeft = new Dictionary<int, float>();
         /// <summary>The offer drawn in the middle of the screen this frame; 0 for none.</summary>
         int centerTrade;
-        float rollLeft = RollSeconds;
+        float rollLeft;
 
-        /// <summary>The roll timer's seconds left while it is counting, for the roll dialog and the waiting strip.</summary>
+        /// <summary>The turn timer's seconds left while it is counting, for the roll and buy dialogs and the waiting strip.</summary>
         string RollClock => S.HouseRules.RollTimer && rollLeft < RollSeconds ? Mathf.CeilToInt(Mathf.Max(0f, rollLeft)) + "s" : null;
 
         /// <summary>
-        /// An offer nobody answers within a minute is declined, and with the roll timer house rule the dice roll
-        /// themselves after 25 seconds. Every screen counts down for display; hot seat or the online host acts when a
-        /// clock runs out. Both wait while animations play (and with the game, when it is paused for everyone).
+        /// An offer nobody answers in time is declined, and with the turn timer house rule the game acts for a slow
+        /// player: it rolls, and on an unowned property buys it if they have the cash, otherwise sends it to auction.
+        /// Every screen counts down for display; hot seat or the online host acts when a clock runs out. Both wait
+        /// while animations play (and with the game, when it is paused for everyone).
         /// </summary>
         void UpdateClocks()
         {
@@ -434,14 +463,17 @@ namespace Monopoly.Game
                 }
             }
 
-            bool awaitingRoll = S.HouseRules.RollTimer && !introActive && S.Auction == null && S.Debts.Count == 0
-                && S.MortgageTransfers.Count == 0 && (S.Phase == TurnPhase.PreRoll || (S.Phase == TurnPhase.PostRoll && S.CanRollAgain));
-            if (!awaitingRoll) rollLeft = RollSeconds;
-            // An open offer holds the roll clock, so answering a trade never costs the roller their turn.
+            bool buying = S.Phase == TurnPhase.AwaitingBuyDecision;
+            bool awaiting = S.HouseRules.RollTimer && !introActive && S.Auction == null && S.Debts.Count == 0
+                && S.MortgageTransfers.Count == 0 && (buying || S.Phase == TurnPhase.PreRoll || (S.Phase == TurnPhase.PostRoll && S.CanRollAgain));
+            if (!awaiting) rollLeft = RollSeconds;
+            // An open offer holds the turn clock, so answering a trade never costs the player their turn.
             else if (S.Trades.Count == 0 && (rollLeft -= Time.deltaTime) <= 0f && authority)
             {
                 rollLeft = RollSeconds;
-                HostApply(S.CurrentPlayer, GameAction.Of(ActionType.Roll));
+                var p = S.Player(S.CurrentPlayer);
+                var act = !buying ? ActionType.Roll : p.Cash >= data.Deed(S.PendingPurchase).Price ? ActionType.Buy : ActionType.DeclineBuy;
+                HostApply(p.Id, GameAction.Of(act));
             }
         }
 

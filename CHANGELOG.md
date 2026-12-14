@@ -2,6 +2,17 @@
 
 Every change to Monopoly: Friendslop Edition, newest first. Each entry is committed and pushed to `main` with the change itself.
 
+## 2026-12-13: Adjustable clocks; the turn timer buys or auctions for you
+
+### Added
+- **Both clocks are adjustable** on the Test setup screen and in the online lobby's House rules box (host only): the trade offer time from 15 to 180 seconds in steps of 15 (default 60), the turn timer from 10 to 120 seconds in steps of 5 (default 25). Choosing Official rules puts both back to the defaults.
+- **The turn timer also covers the buy decision.** When it runs out on an unowned property the game buys it if the player has the cash, and otherwise sends it to auction (or passes, with No auctions on). The purchase card shows which is coming and the seconds left.
+
+### Changed
+- The house rule is now called **Turn timer (auto roll / buy)**.
+- **With the turn timer on, the board plays at 1x for everyone**, whatever animation speed each player picked in Settings. Holding Shift still fast-forwards and Space still skips.
+- The lobby's house rule toggles are in three columns instead of two, which makes room for the clocks row.
+
 ## 2026-12-13: Trade offers time out; optional 25 second roll timer
 
 ### Added

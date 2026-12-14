@@ -127,7 +127,8 @@ namespace Monopoly.Game
                     else OpenTrade(me);
                 }
             }
-            view.Speed = (kb != null && (kb.leftShiftKey.isPressed || kb.fKey.isPressed) ? 4f : 1f) * GameSettings.AnimationSpeed;
+            // With the turn timer on, everyone watches at 1x whatever their own animation speed setting says.
+            view.Speed = (kb != null && (kb.leftShiftKey.isPressed || kb.fKey.isPressed) ? 4f : 1f) * (S.HouseRules.RollTimer ? 1f : GameSettings.AnimationSpeed);
             if (kb != null && kb.spaceKey.wasPressedThisFrame && view.Busy) view.SkipAll();
             if (kb != null && kb.tabKey.wasPressedThisFrame && !view.Busy) view.ToggleOverview();
             if (kb != null && kb.lKey.wasPressedThisFrame) showLog = !showLog;
@@ -801,6 +802,9 @@ namespace Monopoly.Game
 
             DrawDeed(new Rect(r.x + 26f, r.y + 60f, r.width - 52f, 440f), deed.Index);
             GUI.Label(new Rect(r.x, r.y + 508f, r.width, 24f), $"Price {Money(deed.Price)}   ·   You have {Money(p.Cash)}", centered);
+            if (RollClock != null)
+                GUI.Label(new Rect(r.xMax - 170f, r.y, 158f, 46f), (p.Cash >= deed.Price ? "Auto-buy " : S.HouseRules.NoAuctions ? "Pass " : "Auction ") + RollClock,
+                    Style(bold, 15, TextAnchor.MiddleRight, color: rollLeft < 6f ? Gold : Color.white));
 
             var left = new Rect(r.x + 14f, r.y + 540f, (r.width - 36f) / 2f, 88f);
             var right = new Rect(left.xMax + 8f, left.y, left.width, left.height);

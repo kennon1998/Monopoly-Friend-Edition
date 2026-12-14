@@ -88,8 +88,15 @@ namespace Monopoly.Core
         public bool EvenBuildingOff;
         public bool LuxuryTax75;
         public bool AuctionStartAny;
-        /// <summary>The dice roll themselves when a player takes too long (the host runs the clock).</summary>
+        /// <summary>
+        /// The game rolls, and buys or auctions, for a player who takes longer than <see cref="RollSeconds"/>
+        /// (the host runs the clock).
+        /// </summary>
         public bool RollTimer;
+        public int RollSeconds = 25;
+        /// <summary>An unanswered trade offer is declined after this long; always on, so not a toggle.</summary>
+        public int TradeSeconds = DefaultTradeSeconds;
+        public const int DefaultTradeSeconds = 60;
 
         public HouseRules Clone() => (HouseRules)MemberwiseClone();
     }
@@ -253,6 +260,8 @@ namespace Monopoly.Core
                 LuxuryTax75 = Bool("houseRules.luxuryTax75"),
                 AuctionStartAny = Bool("houseRules.auctionStartAny"),
                 RollTimer = Bool("houseRules.rollTimer"),
+                RollSeconds = Int("houseRules.rollSeconds", 25),
+                TradeSeconds = Int("houseRules.tradeSeconds", HouseRules.DefaultTradeSeconds),
             };
             return r;
         }
